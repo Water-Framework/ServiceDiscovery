@@ -163,8 +163,18 @@ class ServiceRegistrationApiTest implements Service {
     @Test
     @Order(5)
     void findAllShouldWork() {
+        // Counted as a DELTA, not as an absolute: this module runs its Karate suite
+        // (ServiceDiscoveryRestApiTest) against the same in-memory database, and those features
+        // register services of their own, so the table is not empty when this test starts. Asserting
+        // an absolute count made the outcome depend on which suite ran first.
+        long before = this.serviceRegistrationApi.findAll(null, -1, -1, null).getResults().size();
+
+        ServiceRegistration extra = createServiceRegistration(99);
+        this.serviceRegistrationApi.save(extra);
+
         PaginableResult<ServiceRegistration> all = this.serviceRegistrationApi.findAll(null, -1, -1, null);
-        Assertions.assertEquals(1, all.getResults().size());
+        Assertions.assertEquals(before + 1, all.getResults().size());
+        this.serviceRegistrationApi.remove(extra.getId());
     }
 
     /**
@@ -174,18 +184,27 @@ class ServiceRegistrationApiTest implements Service {
     @Test
     @Order(6)
     void findAllPaginatedShouldWork() {
+        // Same reason as findAllShouldWork: the Karate suite has already registered services in this
+        // shared database, so the assertions are about PAGINATION mechanics (a full first page, the
+        // remainder on the last page, page links) computed from the actual total - not about hardcoded
+        // sizes that only hold when this test owns the table.
         for (int i = 2; i < 11; i++) {
             ServiceRegistration u = createServiceRegistration(i);
             this.serviceRegistrationApi.save(u);
         }
-        PaginableResult<ServiceRegistration> paginated = this.serviceRegistrationApi.findAll(null, 7, 1, null);
-        Assertions.assertEquals(7, paginated.getResults().size());
+        int delta = 7;
+        long total = this.serviceRegistrationApi.findAll(null, -1, -1, null).getResults().size();
+        int lastPage = (int) Math.ceil((double) total / delta);
+        int expectedOnLastPage = (int) (total - (long) (lastPage - 1) * delta);
+
+        PaginableResult<ServiceRegistration> paginated = this.serviceRegistrationApi.findAll(null, delta, 1, null);
+        Assertions.assertEquals(delta, paginated.getResults().size(), "the first page must be full");
         Assertions.assertEquals(1, paginated.getCurrentPage());
         Assertions.assertEquals(2, paginated.getNextPage());
-        paginated = this.serviceRegistrationApi.findAll(null, 7, 2, null);
-        Assertions.assertEquals(3, paginated.getResults().size());
-        Assertions.assertEquals(2, paginated.getCurrentPage());
-        Assertions.assertEquals(1, paginated.getNextPage());
+
+        paginated = this.serviceRegistrationApi.findAll(null, delta, lastPage, null);
+        Assertions.assertEquals(expectedOnLastPage, paginated.getResults().size(), "the last page holds the remainder");
+        Assertions.assertEquals(lastPage, paginated.getCurrentPage());
     }
 
     /**

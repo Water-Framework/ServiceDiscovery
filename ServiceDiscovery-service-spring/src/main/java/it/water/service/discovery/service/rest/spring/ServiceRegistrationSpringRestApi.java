@@ -32,7 +32,11 @@ import org.springframework.http.HttpStatus;
  * Interface exposing same methods of its parent ServiceRegistrationRestApi but adding Spring annotations.
  * Swagger annotation should be found because they have been defined in the parent ServiceRegistrationRestApi.
  */
-@RequestMapping("/api/servicediscovery")
+//MUST match the @Path of the parent ServiceRegistrationRestApi ("/api/serviceregistration"): the Karate
+//feature files live in ServiceDiscovery-service and are executed against BOTH runners, so a path that
+//differs here makes every scenario fail on Spring only - and it fails as a 500, not a 404, because
+//NoHandlerFoundException is translated by GenericExceptionMapperProvider into an internal error.
+@RequestMapping("/api/serviceregistration")
 @FrameworkRestApi
 public interface ServiceRegistrationSpringRestApi extends ServiceRegistrationRestApi {
     @LoggedIn
